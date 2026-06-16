@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Cruise Gateway Control Center</title>
+    <style>
+        :root {
+            --bg-dark: #0b0f19;
+            --card-dark: #131a2c;
+            --border: #1e293b;
+            --neon-blue: #38bdf8;
+            --neon-green: #4ade80;
+            --neon-red: #f87171;
+            --neon-amber: #fbbf24;
+            --text: #f8fafc;
+            --text-dim: #64748b;
+        }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 1100px;
+            background: var(--card-dark);
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+            border: 1px solid var(--border);
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 20px;
+            margin-bottom: 20px;
+        }
+        .header h1 { margin: 0; font-size: 22px; color: var(--neon-blue); }
+        .header p { margin: 5px 0 0 0; font-size: 13px; color: var(--text-dim); }
+
+        /* Navigation Tabs */
+        .tab-box {
+            display: flex;
+            gap: 8px;
+            background: var(--bg-dark);
+            padding: 6px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+        .tab-btn {
+            background: transparent;
+            color: var(--text-dim);
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .tab-btn.active { background: var(--neon-blue); color: var(--bg-dark); }
+
+        /* Panels */
+        .view-panel { display: none; }
+        .view-panel.active { display: block; }
+
+        /* Controls */
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 20px;
+            background: var(--bg-dark);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            margin-bottom: 20px;
+            align-items: center;
+        }
+        .control-group { display: flex; flex-direction: column; gap: 8px; }
+        .label { font-size: 11px; font-weight: bold; text-transform: uppercase; color: var(--neon-blue); letter-spacing: 0.5px; }
+        .btn-group { display: flex; gap: 8px; }
+        
+        .opt-btn {
+            background: #1e293b;
+            color: var(--text);
+            border: 1px solid #334155;
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.2s;
+        }
+        .opt-btn.active { background: var(--neon-blue); color: var(--bg-dark); border-color: var(--neon-blue); }
+        .opt-btn.active.danger { background: var(--neon-red); color: var(--text); border-color: var(--neon-red); }
+        .fire-btn { background: var(--neon-green); color: #090d16; border: none; font-size: 13px; font-weight: bold; padding: 12px 24px; border-radius: 6px; cursor: pointer; box-shadow: 0 4px 12px rgba(74,222,128,0.2); }
+        .fire-btn:hover { background: #22c55e; }
+
+        /* TAB 1: Live Network Simulator Architecture Layout */
+        .sim-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr 1fr;
+            gap: 20px;
+            background: var(--bg-dark);
+            padding: 30px 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            position: relative;
+            min-height: 220px;
+        }
+        .node {
+            background: var(--card-dark);
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            text-align: center;
+            z-index: 2;
+        }
+        .node h3 { margin: 0; font-size: 14px; }
+        .node p { margin: 4px 0 0 0; font-size: 11px; color: var(--text-dim); }
+        .screen {
+            width: 100%;
+            height: 90px;
+            background: var(--bg-dark);
+            border-radius: 6px;
+            margin: 15px 0;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 8px;
+            box-sizing: border-box;
+            font-size: 12px;
+        }
+        .bal-display { font-size: 11px; font-weight: bold; color: var(--neon-green); }
+        
+        /* Interactive Data Packet Line */
+        .wire {
+            position: absolute;
+            top: 50%;
+            left: 15%;
+            width: 70%;
+            height: 4px;
+            background: #1e293b;
+            z-index: 1;
+            transform: translateY(-50%);
+        }
+        .packet {
+            position: absolute;
+            top: 50%;
+            left: 15%;
+            transform: translate(-50%, -50%);
+            background: var(--neon-blue);
+            color: #090d16;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: bold;
+            display: none;
+            z-index: 3;
+            box-shadow: 0 0 10px var(--neon-blue);
+        }
+
+        /* TAB 2: Modular Linear Flowchart Design */
+        .chart-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: var(--bg-dark);
+            padding: 25px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+        .step-row {
+            display: flex;
+            align-items: center;
+            background: var(--card-dark);
+            border: 2px solid var(--border);
+            border-radius: 6px;
+            padding: 12px 20px;
+            transition: all 0.25s ease;
+        }
+        .step-num {
+            background: var(--border);
+            color: var(--text);
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            margin-right: 15px;
+            flex-shrink: 0;
+        }
+        .step-info { flex-grow: 1; }
+        .step-title { font-weight: bold; font-size: 13px; }
+        .step-desc { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+        .step-status { font-size: 11px; font-weight: bold; text-transform: uppercase; margin-left: 15px; color: var(--text-dim); }
+
+        /* Dynamic Style Modifiers */
+        .lit-success { border-color: var(--neon-green) !important; box-shadow: 0 0 10px rgba(74,222,128,0.2); }
+        .lit-success .step-num { background: var(--neon-green) !important; color: #000 !important; }
+        .lit-success .step-status { color: var(--neon-green) !important; }
+
+        .lit-error { border-color: var(--neon-red) !important; box-shadow: 0 0 10px rgba(248,113,113,0.2); }
+        .lit-error .step-num { background: var(--neon-red) !important; color: #000 !important; }
+        .lit-error .step-status { color: var(--neon-red) !important; }
+
+        .lit-warning { border-color: var(--neon-amber) !important; box-shadow: 0 0 10px rgba(251,191,36,0.2); }
+        .lit-warning .step-num { background: var(--neon-amber) !important; color: #000 !important; }
+        .lit-warning .step-status { color: var(--neon-amber) !important; }
+
+        /* Footer System Analytics Window */
+        .terminal-box {
+            margin-top: 20px;
+            background: #050811;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+        }
+        .logs {
+            height: 120px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+        .log-ln { margin-bottom: 4px; color: #cbd5e1; }
+        .log-ln.g { color: var(--neon-green); }
+        .log-ln.r { color: var(--neon-red); }
+        .log-ln.y { color: var(--neon-amber); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <div>
+            <h1>Marine Edge Gateway Controller</h1>
+            <p>Onboard Java Standalone Business Logic Isolation System Validation Dashboard</p>
+        </div>
+        <div class="tab-box">
+            <button id="tabBtn1" class="tab-btn active" onclick="setView(1)">🌐 Live Network Simulator</button>
+            <button id="tabBtn2" class="tab-btn" onclick="setView(2)">📊 Manager Flowchart View</button>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="control-group">
+            <div class="label">1. Shoreline Uplink State</div>
+            <div class="btn-group">
+                <button id="sOnline" class="opt-btn active" onclick="setShoreState(true)">Satellite Online</button>
+                <button id="sOffline" class="opt-btn" onclick="setShoreState(false)">Shore Server Dead 🛑</button>
+            </div>
+        </div>
+        <div class="control-group">
+            <div class="label">2. Request Top-Up Amount</div>
+            <div class="btn-group">
+                <button id="aSmall" class="opt-btn active" onclick="setAmountState(100)">Add $100</button>
+                <button id="aLarge" class="opt-btn" onclick="setAmountState(4500)">Add $4,500 (Triggers Cap)</button>
+            </div>
+        </div>
+        <div class="control-group">
+            <div class="label">3. Execution</div>
+            <button class="fire-btn" onclick="runPipelineAnimation()">Fire Transaction</button>
+        </div>
+    </div>
+
+    <div id="view1" class="view-panel active">
+        <div class="sim-grid">
+            <div class="wire" id="simWire"></div>
+            <div class="packet" id="simPacket">DATA</div>
+
+            <div class="node" id="nClient">
+                <div>
+                    <h3>Flutter Client</h3>
+                    <p>Guest Web Wallet App</p>
+                </div>
+                <div class="screen" id="scrClient">Awaiting execution click...</div>
+                <div class="bal-display">Wallet Screen: <span id="lblClientBal">$600.00</span></div>
+            </div>
+
+            <div class="node" id="nServer">
+                <div>
+                    <h3>Java OpenLiberty</h3>
+                    <p>Autonomous Ship Server</p>
+                </div>
+                <div class="screen" id="scrServer" style="text-align: center;">Local Constraints Layer<br><span style="color:var(--text-dim);">Max Capacity: $5,000.00</span></div>
+                <div class="bal-display">Ship Ledger DB: <span id="lblServerBal">$600.00</span></div>
+            </div>
+
+            <div class="node" id="nGateway">
+                <div>
+                    <h3>Shoreline Gateway</h3>
+                    <p>Land Central Ecosystem Cloud</p>
+                </div>
+                <div class="screen" id="scrGate">Status: Listening</div>
+                <div class="bal-display">Uplink: <span id="lblLink" style="color:var(--neon-green)">CONNECTED</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view2" class="view-panel">
+        <div class="chart-container">
+            <div class="step-row" id="chStep1">
+                <div class="step-num">1</div>
+                <div class="step-info">
+                    <div class="step-title">Guest Intent Dispatched</div>
+                    <div class="step-desc">User submits top-up form request via internal Cruise Wi-Fi router.</div>
+                </div>
+                <div class="step-status" id="stStep1">Standby</div>
+            </div>
+            
+            <div class="step-row" id="chStep2">
+                <div class="step-num">2</div>
+                <div class="step-info">
+                    <div class="step-title">Java Local Constraint Validation Check</div>
+                    <div class="step-desc">Onboard microservice reads localized database to assert if New Total > $5,000 limitation rules.</div>
+                </div>
+                <div class="step-status" id="stStep2">Standby</div>
+            </div>
+
+            <div class="step-row" id="chStep3">
+                <div class="step-num">3</div>
+                <div class="step-info">
+                    <div class="step-title">Landside Uplink Handshake</div>
+                    <div class="step-desc">If Online, checks connection to land. If Dead, trips MicroProfile Circuit Breaker to OPEN fallback mode.</div>
+                </div>
+                <div class="step-status" id="stStep3">Standby</div>
+            </div>
+
+            <div class="step-row" id="chStep4">
+                <div class="step-num">4</div>
+                <div class="step-info">
+                    <div class="step-title">Local Edge Database Execution Commit</div>
+                    <div class="step-desc">Final balances are saved securely into onboard ship hardware storage memory matrix records.</div>
+                </div>
+                <div class="step-status" id="stStep4">Standby</div>
+            </div>
+
+            <div class="step-row" id="chStep5">
+                <div class="step-num">5</div>
+                <div class="step-info">
+                    <div class="step-title">HTML Responsive UI Callback Re-Render</div>
+                    <div class="step-desc">The application pushes state structures backward to update user layout parameters with clean logs.</div>
+                </div>
+                <div class="step-status" id="stStep5">Standby</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="terminal-box">
+        <div class="label" style="margin-bottom: 8px;">JVM Runtime Process System Logs</div>
+        <div class="logs" id="logBox">
+            <div class="log-ln">[BOOT] Onboard edge server modules initialized safely. Current Ledger Balance is $600.00. Ready to scan data pipelines.</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let activeViewTab = 1;
+    let isShorelineOnline = true;
+    let reloadAmount = 100;
+    let shipDatabaseBalance = 600.00;
+    let globalTimeouts = [];
+
+    const pkt = document.getElementById('simPacket');
+    const logBox = document.getElementById('logBox');
+
+    function addLog(text, colorClass='') {
+        const ln = document.createElement('div');
+        ln.className = `log-ln ${colorClass}`;
+        ln.innerText = `[${new Date().toLocaleTimeString()}] ${text}`;
+        logBox.appendChild(ln);
+        logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function setView(tab) {
+        activeViewTab = tab;
+        document.getElementById('tabBtn1').className = tab === 1 ? 'tab-btn active' : 'tab-btn';
+        document.getElementById('tabBtn2').className = tab === 2 ? 'tab-btn active' : 'tab-btn';
+        document.getElementById('view1').className = tab === 1 ? 'view-panel active' : 'view-panel';
+        document.getElementById('view2').className = tab === 2 ? 'view-panel active' : 'view-panel';
+        resetUIVisuals();
+    }
+
+    function setShoreState(isOnline) {
+        isShorelineOnline = isOnline;
+        document.getElementById('sOnline').className = isOnline ? 'opt-btn active' : 'opt-btn';
+        document.getElementById('sOffline').className = !isOnline ? 'opt-btn active danger' : 'opt-btn';
+        
+        document.getElementById('lblLink').innerText = isOnline ? 'CONNECTED' : 'DISCONNECTED';
+        document.getElementById('lblLink').style.color = isOnline ? 'var(--neon-green)' : 'var(--neon-red)';
+        document.getElementById('scrGate').innerText = isOnline ? 'Status: Listening' : 'Status: DEAD / OFFLINE';
+        
+        addLog(`System configuration environment modified: Shoreline Cloud Server is now ${isOnline ? 'ONLINE' : 'OFFLINE'}.`, isOnline ? '' : 'y');
+        resetUIVisuals();
+    }
+
+    function setAmountState(amt) {
+        reloadAmount = amt;
+        document.getElementById('aSmall').className = amt === 100 ? 'opt-btn active' : 'opt-btn';
+        document.getElementById('aLarge').className = amt === 4500 ? 'opt-btn active danger' : 'opt-btn';
+        resetUIVisuals();
+    }
+
+    function resetUIVisuals() {
+        // Clear active process timers safely
+        globalTimeouts.forEach(t => clearTimeout(t));
+        globalTimeouts = [];
+
+        // Reset elements back to default states
+        pkt.style.display = 'none';
+        pkt.style.left = '15%';
+        pkt.style.background = 'var(--neon-blue)';
+        
+        document.getElementById('scrClient').innerText = 'Standby. Awaiting next interaction request cycle...';
+        document.getElementById('scrClient').style.color = 'var(--text)';
+        document.getElementById('nClient').style.borderColor = 'var(--border)';
+        document.getElementById('nServer').style.background = 'var(--card-dark)';
+        document.getElementById('nServer').style.borderColor = 'var(--border)';
+        document.getElementById('scrServer').innerHTML = 'Local Constraints Layer<br><span style="color:var(--text-dim);">Max Capacity: $5,000.00</span>';
+
+        if(isShorelineOnline) {
+            document.getElementById('scrGate').innerText = 'Status: Listening';
+            document.getElementById('nGateway').style.borderColor = 'var(--border)';
+        }
+
+        // Reset flowchart node styles
+        for(let i=1; i<=5; i++) {
+            document.getElementById('chStep'+i).className = 'step-row';
+            document.getElementById('stStep'+i).innerText = 'Standby';
+        }
+    }
+
+    function runPipelineAnimation() {
+        resetUIVisuals();
+        const predictedBalance = shipDatabaseBalance + reloadAmount;
+        
+        addLog(`[System Trigger] Click registered. Processing reload intent request of $${reloadAmount}.00...`);
+
+        if (activeViewTab === 1) {
+            executeSimulatorLogic(predictedBalance);
+        } else {
+            executeFlowchartLogic(predictedBalance);
+        }
+    }
+
+    // ==========================================
+    // VIEW 1: PIPELINE ANIMATOR ENGINE
+    // ==========================================
+    function executeSimulatorLogic(predicted) {
+        document.getElementById('scrClient').innerText = 'Sending top-up instruction packet...';
+        pkt.innerText = "TXN_REQ";
+        pkt.style.display = 'block';
+
+        // Animate from mobile app client to onboard Java server
+        globalTimeouts.push(setTimeout(() => {
+            pkt.style.transition = 'left 0.6s ease-in-out';
+            pkt.style.left = '50%';
+        }, 50));
+
+        // Packet reaches onboard Java OpenLiberty Server
+        globalTimeouts.push(setTimeout(() => {
+            addLog(`[Java Core Interceptor] Intercepting request payload. Evaluating native validation constraints...`);
+            
+            // CONDITION 1: REJECTION (Exceeds $5,000 Cap limit)
+            if (predicted > 5000) {
+                addLog(`[JVM Runtime Error] org.cruise.exception.BalanceLimitExceededException: Account hard max capacity limit ceiling ($5,000) violated! Execution dropped immediately!`, 'r');
+                document.getElementById('scrServer').innerHTML = '<span style="color:var(--neon-red); font-weight:bold;">VALIDATION FAILED</span><br>Total crosses $5,000 limit';
+                document.getElementById('nServer').style.background = '#3a1616';
+                document.getElementById('nServer').style.borderColor = 'var(--neon-red)';
+                
+                pkt.style.background = 'var(--neon-red)';
+                pkt.innerText = 'REJECTED';
+                
+                // Return packet to client with rejection code immediately without sending to land
+                globalTimeouts.push(setTimeout(() => {
+                    pkt.style.transition = 'left 0.4s ease-in-out';
+                    pkt.style.left = '15%';
+                }, 400));
+
+                globalTimeouts.push(setTimeout(() => {
+                    document.getElementById('nClient').style.borderColor = 'var(--neon-red)';
+                    document.getElementById('scrClient').innerHTML = `<span style="color:var(--neon-red); font-weight:bold;">REJECTED HTTP 422</span><br>Top-up denied. Wallet ceiling limit is capped at $5,000.`;
+                    pkt.style.display = 'none';
+                }, 900));
+                return;
+            }
+
+            // CONDITION 2: SHORELINE OFFLINE (Bypasses land and saves to local ledger)
+            if (!isShorelineOnline) {
+                addLog(`[MicroProfile-FaultTolerance] Shoreline link dropped! Circuit Breaker is OPEN. Bypassing satellite loop and enabling Autonomous local processing.`, 'y');
+                document.getElementById('scrServer').innerHTML = '<span style="color:var(--neon-amber); font-weight:bold;">OFFLINE MODE ACTIVE</span><br>Writing inside local DB Ledger Queue';
+                
+                pkt.style.background = 'var(--neon-amber)';
+                pkt.innerText = 'OFFLINE_OK';
+
+                globalTimeouts.push(setTimeout(() => {
+                    pkt.style.transition = 'left 0.4s ease-in-out';
+                    pkt.style.left = '15%';
+                }, 400));
+
+                globalTimeouts.push(setTimeout(() => {
+                    shipDatabaseBalance = predicted;
+                    updateUIBalances();
+                    document.getElementById('scrClient').innerHTML = `<span style="color:var(--neon-amber); font-weight:bold;">APPROVED OFFLINE (HTTP 202)</span><br>Stored locally in ship cache queue. Balance updated safely!`;
+                    pkt.style.display = 'none';
+                    addLog(`[Edge Ledger Database] Successfully written offline transaction data row payload entry directly to disk. System state safe.`, 'g');
+                }, 900));
+                return;
+            }
+
+            // CONDITION 3: STANDARD SUCCESS WORKFLOW (Everything online and within limits)
+            addLog(`[Validation PASS] Combined balance within safe constraints. Routing outbound packet over satellite pipeline to land gateway...`);
+            document.getElementById('scrServer').innerHTML = 'Validation: <span style="color:var(--neon-green)">PASS</span><br>Forwarding to Cloud Gateway';
+            
+            globalTimeouts.push(setTimeout(() => {
+                pkt.style.transition = 'left 0.6s ease-in-out';
+                pkt.style.left = '83%';
+            }, 200));
+
+            globalTimeouts.push(setTimeout(() => {
+                addLog(`[Shoreline Cloud Gateway] Handshake acquired. Bank routing completed. Settlement code cleared successfully.`);
+                document.getElementById('scrGate').innerText = 'Status: APPROVED ✅';
+                pkt.style.background = 'var(--neon-green)';
+                pkt.innerText = 'SETTLED';
+
+                globalTimeouts.push(setTimeout(() => {
+                    pkt.style.transition = 'left 0.7s ease-in-out';
+                    pkt.style.left = '15%';
+                }, 300));
+
+                globalTimeouts.push(setTimeout(() => {
+                    shipDatabaseBalance = predicted;
+                    updateUIBalances();
+                    document.getElementById('scrClient').innerHTML = `<span style="color:var(--neon-green); font-weight:bold;">SUCCESS (HTTP 200)</span><br>Account top-up approved! HTML UI synchronized cleanly.`;
+                    pkt.style.display = 'none';
+                    addLog(`[System Sync] Master transaction database logged. Core system sync complete.`, 'g');
+                }, 1100));
+
+            }, 900));
+
+        }, 700));
+    }
+
+    // ==========================================
+    // VIEW 2: PATH TRACER FLOWCHART ENGINE
+    // ==========================================
+    function executeFlowchartLogic(predicted) {
+        // Step 1: User fires action
+        setStep('chStep1', 'stStep1', 'Active', 'lit-warning');
+
+        globalTimeouts.push(setTimeout(() => {
+            setStep('chStep1', 'stStep1', 'Dispatched', 'lit-success');
+            // Step 2: Java constraint check kicks in
+            setStep('chStep2', 'stStep2', 'Evaluating', 'lit-warning');
+            addLog(`[Flowchart Tracer] Checking local limits schema matrix constraints on ship engine server...`);
+        }, 500));
+
+        globalTimeouts.push(setTimeout(() => {
+            // IF MAX LIMIT BREACHED: Fail right at step 2
+            if (predicted > 5000) {
+                setStep('chStep2', 'stStep2', 'REJECTED (Hard Cap)', 'lit-error');
+                addLog(`[Flowchart Tracer Execution Interrupted] Process dropped at Step 2 by validation guard rails.`, 'r');
+                return;
+            }
+
+            setStep('chStep2', 'stStep2', 'Passed (<= $5k)', 'lit-success');
+            // Step 3: Check land uplink status
+            setStep('chStep3', 'stStep3', 'Checking Uplink', 'lit-warning');
+        }, 1100));
+
+        globalTimeouts.push(setTimeout(() => {
+            if (predicted > 5000) return; // Guard clause
+
+            // IF OFFLINE: Alter path tracer flow
+            if (!isShorelineOnline) {
+                setStep('chStep3', 'stStep3', 'LINK DEAD (Bypassed)', 'lit-warning');
+                setStep('chStep4', 'stStep4', 'Queuing Local DB', 'lit-warning');
+                addLog(`[Flowchart Tracer Execution Shift] Link dead. Routing around cloud modules directly to local storage disks...`, 'y');
+                
+                globalTimeouts.push(setTimeout(() => {
+                    setStep('chStep4', 'stStep4', 'Cached locally', 'lit-success');
+                    setStep('chStep5', 'stStep5', 'UI Refreshed', 'lit-success');
+                    shipDatabaseBalance = predicted;
+                    updateUIBalances();
+                    addLog(`[Flowchart Tracer Finish] Offline workflow successfully compiled and printed to HTML.`, 'g');
+                }, 600));
+                return;
+            }
+
+            // STANDARD ONLINE ROUTE SUCCESS
+            setStep('chStep3', 'stStep3', 'Uplink Cleared', 'lit-success');
+            setStep('chStep4', 'stStep4', 'Saving DB Record', 'lit-warning');
+        }, 1800));
+
+        globalTimeouts.push(setTimeout(() => {
+            if (predicted > 5000 || !isShorelineOnline) return; // Guard clause
+            
+            setStep('chStep4', 'stStep4', 'Committed', 'lit-success');
+            setStep('chStep5', 'stStep5', 'UI Refreshed', 'lit-success');
+            shipDatabaseBalance = predicted;
+            updateUIBalances();
+            addLog(`[Flowchart Tracer Finish] Full loop transaction route traced to completion successfully.`, 'g');
+        }, 2400));
+    }
+
+    function setStep(rowId, statusId, text, className) {
+        const row = document.getElementById(rowId);
+        const status = document.getElementById(statusId);
+        if(row && status) {
+            row.className = `step-row ${className}`;
+            status.innerText = text;
+        }
+    }
+
+    function updateUIBalances() {
+        document.getElementById('lblClientBal').innerText = `$${shipDatabaseBalance.toLocaleString()}.00`;
+        document.getElementById('lblServerBal').innerText = `$${shipDatabaseBalance.toLocaleString()}.00`;
+    }
+</script>
+</body>
+</html>
